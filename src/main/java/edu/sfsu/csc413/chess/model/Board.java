@@ -38,6 +38,31 @@ public final class Board {
         return positions;
     }
 
+    // no checks — storage trusts Game
+    public void apply(Move move) {
+        Piece landing = move.isPromotion() ? promoted(move) : move.moved();
+        place(move.from(), null);
+        place(move.to(), landing);
+    }
+
+    // undoes apply
+    public void undo(Move move) {
+        place(move.from(), move.moved());
+        place(move.to(), move.captured());
+    }
+
+    // keeps model independent of factory
+    private Piece promoted(Move move) {
+        Color color = move.moved().color();
+        return switch (move.promotesTo()) {
+            case QUEEN -> new Queen(color);
+            case ROOK -> new Rook(color);
+            case BISHOP -> new Bishop(color);
+            case KNIGHT -> new Knight(color);
+            default -> throw new IllegalStateException("Cannot promote to " + move.promotesTo());
+        };
+    }
+
     /** The FEN placement field: rank 8 down to rank 1, digits for empty runs. */
     @Override
     public String toString() {
