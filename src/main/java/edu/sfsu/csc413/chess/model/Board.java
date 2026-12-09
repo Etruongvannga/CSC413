@@ -38,6 +38,16 @@ public final class Board {
         return positions;
     }
 
+    /** color's king, or null. */
+    public Position kingPosition(Color color) {
+        for (Position position : positionsOf(color)) {
+            if (pieceAt(position).type() == PieceType.KING) {
+                return position;
+            }
+        }
+        return null;
+    }
+
     // no checks — storage trusts Game
     public void apply(Move move) {
         Piece landing = move.isPromotion() ? promoted(move) : move.moved();
