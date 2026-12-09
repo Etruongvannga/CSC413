@@ -14,9 +14,37 @@ public final class MoveGenerator {
     private MoveGenerator() {
     }
 
-    // M5 adds king safety here; same list for now
+    // keep moves that don't leave your own king in check
     public static List<Move> legalMoves(Board board, Color color) {
-        return pseudoLegalMoves(board, color);
+        List<Move> legal = new ArrayList<>();
+        for (Move candidate : pseudoLegalMoves(board, color)) {
+            board.apply(candidate);
+            boolean safe = !isInCheck(board, color);
+            board.undo(candidate);
+            if (safe) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** true if color's king is attacked. */
+    public static boolean isInCheck(Board board, Color color) {
+        Position king = board.kingPosition(color);
+        if (king == null) {
+            return false;
+        }
+        return isAttacked(board, king, color.opposite());
+    }
+
+    /** true if attacker attacks target. */
+    public static boolean isAttacked(Board board, Position target, Color attacker) {
+        for (Position from : board.positionsOf(attacker)) {
+            if (board.pieceAt(from).attacks(board, from, target)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // package-private: only Game and this class's tests call it
