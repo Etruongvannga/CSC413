@@ -54,8 +54,8 @@ public class SwingView implements BoardView {
 
     private void buildBoard() {
         JPanel board = new JPanel(new GridLayout(8, 8));
-        for (int rank = 7; rank >= 0; rank--) {
-            for (int file = 0; file < 8; file++) {
+        for (int rank = 0; rank <= 7; rank++) {
+            for (int file = 7; file >= 0; file--) {
                 Position position = new Position(file, rank);
                 JButton square = new JButton();
                 square.setFont(new Font("SansSerif", Font.PLAIN, 36));
