@@ -4,11 +4,13 @@ import edu.sfsu.csc413.chess.engine.Game;
 import edu.sfsu.csc413.chess.model.Color;
 import edu.sfsu.csc413.chess.model.Move;
 import edu.sfsu.csc413.chess.model.Piece;
+import edu.sfsu.csc413.chess.model.PieceType;
 import edu.sfsu.csc413.chess.model.Position;
 
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
@@ -22,9 +24,11 @@ import java.util.List;
  *
  * <p>Event-driven: {@link #start} builds the window and returns; every move
  * comes from a button's click handler calling back into
- * {@link GameController#handle}. Unlike run 1, clicking a piece also
- * highlights every square {@link Game#legalMoves()} says that piece may
- * legally move to; promotion defaults to a queen, same as run 1.
+ * {@link GameController#handle}. Clicking a piece highlights every square
+ * {@link Game#legalMoves()} says that piece may legally move to. On
+ * promotion, a dialog lets the player pick queen, rook, bishop, or knight
+ * instead of always defaulting to queen (an idea pulled in from the
+ * {@code m7-run-2} variant).
  */
 public class SwingView implements BoardView {
 
@@ -156,6 +160,27 @@ public class SwingView implements BoardView {
     public void close() {
         // The window stays open so the final position and result message
         // stay visible; the player closes it themselves when they're done.
+    }
+
+    // lets the player pick the promotion piece instead of always a queen
+    @Override
+    public PieceType promotionChoice(Game game) {
+        Object[] options = {"Queen", "Rook", "Bishop", "Knight"};
+        int choice = JOptionPane.showOptionDialog(
+                frame,
+                "Promote pawn to:",
+                "Pawn Promotion",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                options,
+                options[0]);
+        return switch (choice) {
+            case 1 -> PieceType.ROOK;
+            case 2 -> PieceType.BISHOP;
+            case 3 -> PieceType.KNIGHT;
+            default -> PieceType.QUEEN;
+        };
     }
 
     private static String glyph(Piece piece) {
