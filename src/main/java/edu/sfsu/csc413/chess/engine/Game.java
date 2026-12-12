@@ -44,6 +44,16 @@ public class Game {
         return MoveGenerator.legalMoves(board, sideToMove);
     }
 
+    /** How the game currently stands for the side to move. */
+    public GameStatus status() {
+        return MoveGenerator.status(board, sideToMove);
+    }
+
+    /** True once the game has ended (checkmate or stalemate). */
+    public boolean isGameOver() {
+        return status().isGameOver();
+    }
+
     // first match
     public Optional<Move> findLegalMove(String notation) {
         for (Move move : legalMoves()) {

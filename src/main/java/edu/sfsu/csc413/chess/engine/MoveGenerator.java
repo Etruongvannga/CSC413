@@ -28,6 +28,16 @@ public final class MoveGenerator {
         return legal;
     }
 
+    /** How the game stands for sideToMove: in progress, check, checkmate, or stalemate. */
+    public static GameStatus status(Board board, Color sideToMove) {
+        boolean inCheck = isInCheck(board, sideToMove);
+        boolean hasLegalMove = !legalMoves(board, sideToMove).isEmpty();
+        if (hasLegalMove) {
+            return inCheck ? GameStatus.CHECK : GameStatus.IN_PROGRESS;
+        }
+        return inCheck ? GameStatus.CHECKMATE : GameStatus.STALEMATE;
+    }
+
     /** true if color's king is attacked. */
     public static boolean isInCheck(Board board, Color color) {
         Position king = board.kingPosition(color);
