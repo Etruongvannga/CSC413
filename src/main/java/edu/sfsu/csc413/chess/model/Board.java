@@ -52,13 +52,29 @@ public final class Board {
     public void apply(Move move) {
         Piece landing = move.isPromotion() ? promoted(move) : move.moved();
         place(move.from(), null);
+        if (move.isEnPassant()) {
+            place(move.capturedSquare(), null);
+        }
         place(move.to(), landing);
+        if (move.isCastle()) {
+            place(move.rookFrom(), null);
+            place(move.rookTo(), move.rook());
+        }
     }
 
     // undoes apply
     public void undo(Move move) {
         place(move.from(), move.moved());
-        place(move.to(), move.captured());
+        if (move.isEnPassant()) {
+            place(move.to(), null);
+            place(move.capturedSquare(), move.captured());
+        } else {
+            place(move.to(), move.captured());
+        }
+        if (move.isCastle()) {
+            place(move.rookTo(), null);
+            place(move.rookFrom(), move.rook());
+        }
     }
 
     // keeps model independent of factory
