@@ -179,3 +179,52 @@ gain weren't part of the swing, or were computed with the wrong sign; and
 a king-only endgame where every legal move ties at a swing of zero asserts
 that twenty different seeds don't all pick the same move, which would fail
 if tie-breaking silently fell back to list order instead of `Random`.
+
+## 12. Depth, fallback semantics, and mate oracles for MinimaxOpponent (M9 -- Ethan Truong Van Nga)
+
+**Context.** The pitch's stretch goal left two things underspecified before
+code could be written: what "falling back to GreedyOpponent ... if minimax
+doesn't land in time" meant, and what depth to fix the search at.
+
+**Options.** On the fallback: (a) MinimaxOpponent times its own search
+internally and calls GreedyOpponent.chooseMove(game) if it runs long, making
+GreedyOpponent an internal runtime fallback; (b) GreedyOpponent is the
+project-schedule fallback -- a complete, graded checkpoint already committed
+on its own, usable as the submission as-is if MinimaxOpponent isn't finished
+in time -- with no relationship between the two classes at compile time or
+run time. On depth: (a) 2 ply, cheap, but MinimaxOpponent would only ever see
+its own reply to its own candidate move, never the opponent's actual best
+response to it; (b) 3 ply, deep enough to compare "my move, their best
+reply, my best reply to that" the way GreedyOpponent's single ply cannot, at
+a node count (~35^3 = 43,000 for a branching factor around 35) in the same
+ballpark as the depth-4 perft searches already timed at ~7.5s in PerftTest.
+
+**Decision.** Confirmed with the project owner: fallback is (b) --
+GreedyOpponent stands alone; MinimaxOpponent has no dependency on it.
+Depth is (b), 3 ply, fixed rather than configurable, per the pitch's
+"fixed-depth minimax search (2-3 ply)." MinimaxOpponent is a negamax search:
+one recursive method that always scores a position from the current side to
+move's own point of view and negates a child's return value, rather than
+separate min and max branches for White and Black. The evaluation at the
+search horizon is pure material count (mover's total piece value minus the
+opponent's, using the same standard values as GreedyOpponent -- not shared
+as a method between the two classes, since GreedyOpponent is done and not
+touched again). A checkmate found anywhere in the tree scores as a flat,
+enormous loss for whoever is to move there, dwarfing any possible material
+swing; stalemate scores 0. No bonus for a faster mate was added -- at a
+fixed 3-ply depth there's no meaningful difference between "mate now" and
+"mate in the position I can see 3 ply out," so the extra complexity wasn't
+worth it for v1.
+
+**How we'd know it's wrong.** `MinimaxOpponentTest` checks two
+independently-verified forced positions: a mate-in-1
+(`6k1/5ppp/8/8/8/8/8/R3K3`, Black boxed in by its own pawns, where
+exhaustively checking every legal White move for immediate checkmate leaves
+exactly one, Ra1-a8) and a mate-in-2 (`2Q5/7k/8/6K1/8/8/8/8`, White Qc8/Kg5
+vs. Black Kh7, where exhaustively checking every White first move against
+every Black reply leaves exactly one forced line: the quiet Kf6, Black's
+only legal reply Kh6, then Qh8#) -- both checked independently with a
+separate chess rules implementation before being written into the test,
+rather than hand-derived and hoped correct. A wrong sign on the checkmate
+score, a wrong material table, or an off-by-one in the depth countdown
+would all plausibly make chooseMove miss one or both.
