@@ -138,3 +138,44 @@ an illegal move, the per-ply assertion still catches it regardless of how
 other than `CHECKMATE`/`STALEMATE` (which shouldn't be reachable given
 `Game`'s own API), that assertion
 still fires too.
+
+## 11. GreedyOpponent's material-swing scoring (M9 -- Ethan Truong Van Nga)
+
+**Context.** The pitch's stretch-goal checkpoint is "a GreedyOpponent (one-ply
+lookahead, best immediate material swing)," used as a fallback if
+MinimaxOpponent doesn't land in time. "Material swing" needed a precise
+definition before it could be code: what counts, and how ties are broken.
+
+**Options.** (a) Score a move only by the piece it captures (0 for a quiet
+move), using standard values (P=1, N=B=3, R=5, Q=9), and break ties by
+picking whichever move comes first from `game.legalMoves()`. (b) Same
+capture scoring, but also credit a promotion by the value gained (promoted
+piece minus the pawn it replaces), and break ties uniformly at random via
+an injected `Random` -- the same seam `RandomOpponent` already uses for
+testability -- rather than by list order.
+
+**Decision.** (b). Ignoring promotion value would make greedy indifferent
+between queening and underpromoting to a knight, which doesn't match what
+"best immediate material swing" is supposed to mean -- promoting is itself
+a swing in material, not a capture, but it is one this move produces.
+Breaking ties by `legalMoves()` order would make greedy's quiet-move
+choice a deterministic artifact of move-generation order rather than a
+real decision; since most positions have many zero-swing (quiet) moves,
+that would make greedy's behavior look far more "designed" than it is.
+`GreedyOpponent` is deliberately shallow otherwise: it does not check
+whether its destination square is defended, so it can walk a piece into a
+square where the opponent recaptures for nothing next move. Catching that
+needs a look at the opponent's reply, which is exactly what the planned
+minimax-based opponent adds on top of this -- greedy is the checkpoint, not
+the final answer.
+
+**How we'd know it's wrong.** `GreedyOpponentTest` covers three ways the
+scoring could be wrong: a position with exactly one legal capture (and
+otherwise only quiet moves) asserts greedy takes it, across several seeds,
+which would fail if captures weren't being scored above quiet moves at
+all; a position where the only interesting choice is which piece to
+promote to asserts greedy always queens, which would fail if promotion
+gain weren't part of the swing, or were computed with the wrong sign; and
+a king-only endgame where every legal move ties at a swing of zero asserts
+that twenty different seeds don't all pick the same move, which would fail
+if tie-breaking silently fell back to list order instead of `Random`.
