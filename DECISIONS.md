@@ -73,3 +73,68 @@ before and after `Perft.count` — any bug in `apply`/`undo` for a special
 move would surface there immediately, and it would also surface as a wrong
 perft count because `MoveGenerator.legalMoves` runs `apply`/`undo` to test
 whether a candidate leaves its own king in check.
+
+## 9. The Opponent seam (M9 -- Ethan Truong Van Nga)
+
+**Context.** Every move in M0-M8 came from a human, typed into the console
+(`BoardView.nextAction`) or clicked in the Swing view. `GameController` had no
+notion of a move that wasn't entered by a person, so a computer opponent had
+nowhere to plug in.
+
+**Options.** (a) Give `Game` itself an "auto-play" mode that calls a strategy
+object directly. (b) Add a new `Opponent` interface (`Move chooseMove(Game
+game)`) and let `GameController` ask it for a move instead of asking the view,
+for whichever side(s) are configured as computer-controlled -- the same shape
+as M7's `BoardView` seam.
+
+**Decision.** (b). `GameController` gained one new constructor taking a
+`Map<Color, Opponent>`; the no-opponent constructor delegates to it with an
+empty map, so every pre-M9 caller, including all 94 existing tests, is
+unaffected. `runLoop()` checks the map for the side to move: if an `Opponent`
+is configured, its `chooseMove(game)` result is turned into a
+`PlayerAction.Move` and handed to the existing `handle(...)`, so the
+redraw/game-over logic written for human moves is reused rather than
+duplicated. `RandomOpponent` is the first implementation: it picks uniformly
+among `game.legalMoves()`.
+
+**How we'd know it's wrong.** `RandomOpponentTest` plays `RandomOpponent`
+against itself over twenty fixed seeds and asserts, at every ply, that the
+move chosen was present in `game.legalMoves()` at that moment, and that each
+game reaches `CHECKMATE` or `STALEMATE` within 1000 plies rather than running
+forever. A bug letting an opponent pick an illegal move, or a game that never
+terminated, would fail there immediately. The existing `GameControllerTest`
+suite passing unmodified is itself evidence the new constructor didn't change
+behavior for the human-only path.
+
+## 10. RandomOpponentTest's termination assertion (M9 -- Ethan Truong Van Nga)
+
+**Context.** The base-goal oracle originally asserted that random self-play
+between two `RandomOpponent`s always reaches `CHECKMATE` or `STALEMATE`
+within 1000 plies. Running it for real showed that assumption was wrong: 16
+of the 20 seeded games hit the 1000-ply cap without ending. Pure random play
+has no reason to drive toward mate, and with no draw detection (no threefold
+repetition, no fifty-move rule -- out of scope, see the pitch) a random game
+can shuffle for a long time before anything decisive happens. 1000 plies was
+nowhere near as "generous" as first assumed.
+
+**Options.** (a) Raise the ply cap until all twenty seeds happen to
+terminate -- but there's no principled number to pick, and a higher cap just
+buys a slower, still-arbitrary test. (b) Keep asserting every move played is
+legal for up to the ply budget (the actual safety property worth proving),
+but only check the end status when the game actually ends on its own,
+rather than requiring it to.
+
+**Decision.** (b). `selfPlayStaysLegal` (renamed from
+`selfPlayStaysLegalAndTerminates`, since it no longer claims to) still
+asserts legality at every ply up to the budget -- that part was never the
+problem; all 20 seeds passed it on the first run. The `GameStatus`
+assertion now only runs when `game.isGameOver()` is true when the loop
+exits, so a seed that runs out the budget without resolving is not a
+failure; it is what unsteered random play actually looks like.
+
+**How we'd know it's wrong.** If `RandomOpponent.chooseMove` ever returned
+an illegal move, the per-ply assertion still catches it regardless of how
+(or whether) the game ends. If a game does resolve, but to some status
+other than `CHECKMATE`/`STALEMATE` (which shouldn't be reachable given
+`Game`'s own API), that assertion
+still fires too.

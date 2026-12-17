@@ -2,10 +2,13 @@ package edu.sfsu.csc413.chess.view;
 
 import edu.sfsu.csc413.chess.engine.Game;
 import edu.sfsu.csc413.chess.engine.GameStatus;
+import edu.sfsu.csc413.chess.engine.opponent.Opponent;
+import edu.sfsu.csc413.chess.model.Color;
 import edu.sfsu.csc413.chess.model.Move;
 import edu.sfsu.csc413.chess.model.PieceType;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -21,17 +24,36 @@ import java.util.stream.Collectors;
  * <p>When you are done, this class mentions no {@code Scanner}, no
  * {@code System.out}, no window, and none of the words "undo", "moves", or
  * "quit". Those belong to the view and to {@link PlayerAction#parse}.
+ *
+ * <p><strong>Since M9:</strong> a side can be played by an {@link Opponent}
+ * instead of the view. The seam is the same idea as M7's view seam -- the
+ * controller still only ever reaches {@link #handle} through one of two
+ * doors, {@link #runLoop()} or a direct call, and neither door needs to know
+ * whether the move it is handling came from a person or a program.
  */
 public class GameController {
 
     private final Game game;
     private final BoardView view;
+    private final Map<Color, Opponent> opponents;
 
     private boolean hasQuit;
 
     public GameController(Game game, BoardView view) {
+        this(game, view, Map.of());
+    }
+
+    /**
+     * Same as {@link #GameController(Game, BoardView)}, but any side present
+     * in {@code opponents} is played by that {@link Opponent} rather than by
+     * asking the view for a move. A side missing from the map is played by
+     * the view, exactly as before M9 -- so {@code Map.of()} here is identical
+     * to the two-argument constructor.
+     */
+    public GameController(Game game, BoardView view, Map<Color, Opponent> opponents) {
         this.game = game;
         this.view = view;
+        this.opponents = opponents;
     }
 
     /** The game being played, so a view can read it in order to draw it. */
@@ -52,13 +74,19 @@ public class GameController {
     /**
      * The ask-and-handle loop, for views that can wait for input.
      *
-     * <p>Asks the view for the next action and handles it, until the player
-     * quits or the game is over. A console view calls this from its
-     * {@code start}; an event-driven view never calls it.
+     * <p>Before asking the view, this checks whether the side to move is
+     * configured as an {@link Opponent}. If so, the opponent's move is
+     * substituted for the view's -- the view is never asked, and {@link
+     * #handle} cannot tell the difference between a move it offered and one
+     * supplied on a side's behalf.
      */
     public void runLoop() {
         while (!hasQuit && !game.isGameOver()) {
-            handle(view.nextAction(game));
+            Opponent opponent = opponents.get(game.sideToMove());
+            PlayerAction action = opponent != null
+                    ? new PlayerAction.Move(opponent.chooseMove(game).toString())
+                    : view.nextAction(game);
+            handle(action);
         }
     }
 
